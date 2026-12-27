@@ -1,283 +1,496 @@
-
 package com.rukn.app
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.*
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.random.Random
 
-private val Green = Color(0xFF073D32)
-private val GreenLight = Color(0xFF125747)
-private val Gold = Color(0xFFD6B66C)
-private val Cream = Color(0xFFF5F0E4)
-private val Muted = Color(0xFFB5C4BA)
-private val Background = Color(0xFF061F1B)
+private val Green = Color(0xFF064E3B)
+private val DarkGreen = Color(0xFF00382D)
+private val Gold = Color(0xFFD6B66F)
+private val Cream = Color(0xFFF8F6F0)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(0, 56, 45)
+        window.navigationBarColor = android.graphics.Color.rgb(0, 56, 45)
+
         setContent {
-            RuknApp()
+            MaterialTheme {
+                RuknApp()
+            }
         }
     }
 }
 
 @Composable
 fun RuknApp() {
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var tasbih by rememberSaveable { mutableIntStateOf(0) }
-    var dhikrCount by rememberSaveable { mutableIntStateOf(0) }
+    var page by remember { mutableStateOf("الرئيسية") }
+    var count by remember { mutableIntStateOf(0) }
+    var target by remember { mutableIntStateOf(33) }
+    var selectedDhikr by remember { mutableStateOf("سبحان الله") }
+    var selectedSurah by remember { mutableStateOf("") }
 
-    val tabs = listOf("الرئيسية", "القرآن", "الأذكار", "القبلة", "التسبيح")
-    val icons = listOf("⌂", "۞", "♡", "⌖", "◉")
+    BackHandler(page != "الرئيسية") {
+        page = "الرئيسية"
+    }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme(
-            primary = Gold,
-            background = Background,
-            surface = Green,
-            onPrimary = Background,
-            onBackground = Cream,
-            onSurface = Cream
-        )
+    val features = listOf(
+        "📖" to "القرآن الكريم",
+        "📿" to "المسبحة",
+        "🕌" to "مواقيت الصلاة",
+        "🤲" to "الأذكار والأدعية",
+        "🧭" to "القبلة",
+        "⚙️" to "الإعدادات"
+    )
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Cream)
     ) {
-        Scaffold(
-            containerColor = Background,
-            bottomBar = {
-                NavigationBar(
-                    containerColor = Green,
-                    contentColor = Cream
+        Box(Modifier.weight(1f)) {
+            when (page) {
+                "الرئيسية" -> HomeScreen(features) { page = it }
+                "القرآن الكريم" -> QuranScreen(
+                    selectedSurah,
+                    { selectedSurah = it },
+                    { page = "قراءة القرآن" }
+                )
+                "قراءة القرآن" -> QuranReader(selectedSurah)
+                "المسبحة" -> TasbihScreen(
+                    count, target, selectedDhikr,
+                    { count = it },
+                    { target = it },
+                    { selectedDhikr = it }
+                )
+                "مواقيت الصلاة" -> PrayerScreen()
+                "الأذكار والأدعية" -> AdhkarScreen()
+                "القبلة" -> SimpleScreen(
+                    "🧭", "اتجاه القبلة",
+                    "سيتم ربط البوصلة بمستشعرات الهاتف في المرحلة التالية."
+                )
+                else -> SimpleScreen(
+                    "⚙️", "الإعدادات",
+                    "إعدادات RUKN"
+                )
+            }
+        }
+
+        NavigationBar(
+            containerColor = DarkGreen,
+            contentColor = Color.White
+        ) {
+            listOf(
+                "الرئيسية" to "⌂",
+                "القرآن الكريم" to "📖",
+                "المسبحة" to "📿",
+                "مواقيت الصلاة" to "🕌"
+            ).forEach { item ->
+                NavigationBarItem(
+                    selected = page == item.first,
+                    onClick = { page = item.first },
+                    icon = {
+                        Text(item.second, fontSize = 21.sp)
+                    },
+                    label = {
+                        Text(item.first, fontSize = 10.sp)
+                    },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = Gold,
+                        selectedTextColor = Gold,
+                        indicatorColor = Color(0xFF155D49),
+                        unselectedIconColor = Color.White,
+                        unselectedTextColor = Color.White
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun Header(title: String, subtitle: String = "") {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    listOf(DarkGreen, Green)
+                )
+            )
+            .padding(22.dp)
+    ) {
+        Text(
+            "☪ RUKN",
+            color = Gold,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(Modifier.height(15.dp))
+        Text(
+            title,
+            color = Color.White,
+            fontSize = 26.sp,
+            fontWeight = FontWeight.Bold
+        )
+        if (subtitle.isNotEmpty()) {
+            Text(subtitle, color = Color.White.copy(alpha = .8f))
+        }
+    }
+}
+
+@Composable
+fun HomeScreen(
+    features: List<Pair<String, String>>,
+    navigate: (String) -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(230.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(DarkGreen, Green)
+                    )
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("☪", fontSize = 45.sp, color = Gold)
+                Text(
+                    "RUKN",
+                    fontSize = 43.sp,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 4.sp
+                )
+                Text(
+                    "رُكن",
+                    color = Color.White,
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "حياتك أقرب إلى الطمأنينة",
+                    color = Gold,
+                    fontSize = 13.sp
+                )
+            }
+        }
+
+        Column(Modifier.padding(16.dp)) {
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = Color.White
+                ),
+                shape = RoundedCornerShape(25.dp),
+                elevation = CardDefaults.cardElevation(4.dp)
+            ) {
+                Column(Modifier.padding(20.dp)) {
+                    Text(
+                        "📍 الجزائر",
+                        color = Green,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "الصلاة القادمة",
+                        color = Green,
+                        fontSize = 17.sp
+                    )
+                    Text(
+                        "مواقيت الصلاة",
+                        fontSize = 27.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "اعرض المواقيت حسب موقعك",
+                        color = Color.Gray
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Button(
+                        onClick = {
+                            navigate("مواقيت الصلاة")
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Green
+                        )
+                    ) {
+                        Text("عرض مواقيت الصلاة")
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(25.dp))
+
+            Text(
+                "اكتشف خدمات رُكن",
+                fontSize = 21.sp,
+                color = Green,
+                fontWeight = FontWeight.Bold
+            )
+
+            Spacer(Modifier.height(15.dp))
+
+            features.chunked(2).forEach { row ->
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    tabs.forEachIndexed { index, title ->
-                        NavigationBarItem(
-                            selected = selectedTab == index,
-                            onClick = { selectedTab = index },
-                            icon = {
+                    row.forEach { feature ->
+                        Card(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(bottom = 12.dp)
+                                .height(125.dp)
+                                .clickable {
+                                    navigate(feature.second)
+                                },
+                            shape = RoundedCornerShape(22.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = Color.White
+                            ),
+                            elevation = CardDefaults.cardElevation(3.dp)
+                        ) {
+                            Column(
+                                Modifier
+                                    .fillMaxSize()
+                                    .padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Text(feature.first, fontSize = 35.sp)
+                                Spacer(Modifier.height(7.dp))
                                 Text(
-                                    icons[index],
-                                    fontSize = 22.sp
+                                    feature.second,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Green,
+                                    textAlign = TextAlign.Center
                                 )
-                            },
-                            label = {
-                                Text(title, fontSize = 10.sp)
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Gold,
-                                selectedTextColor = Gold,
-                                indicatorColor = GreenLight,
-                                unselectedIconColor = Muted,
-                                unselectedTextColor = Muted
-                            )
+                            }
+                        }
+                    }
+                    if (row.size == 1) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+
+            Text(
+                "﴿ فَاذْكُرُونِي أَذْكُرْكُمْ ﴾",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(15.dp),
+                fontSize = 23.sp,
+                color = Green,
+                textAlign = TextAlign.Center,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+fun TasbihScreen(
+    count: Int,
+    target: Int,
+    dhikr: String,
+    onCount: (Int) -> Unit,
+    onTarget: (Int) -> Unit,
+    onDhikr: (String) -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+    ) {
+        Header("المسبحة الإلكترونية", "اذكر الله واطمئن قلبك")
+
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            var showOptions by remember { mutableStateOf(false) }
+
+            OutlinedButton(onClick = {
+                showOptions = true
+            }) {
+                Text(dhikr, color = Green)
+            }
+
+            DropdownMenu(
+                expanded = showOptions,
+                onDismissRequest = { showOptions = false }
+            ) {
+                listOf(
+                    "سبحان الله",
+                    "الحمد لله",
+                    "الله أكبر",
+                    "أستغفر الله",
+                    "لا إله إلا الله",
+                    "اللهم صل وسلم على نبينا محمد"
+                ).forEach {
+                    DropdownMenuItem(
+                        text = { Text(it) },
+                        onClick = {
+                            onDhikr(it)
+                            onCount(0)
+                            showOptions = false
+                        }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(25.dp))
+
+            Text(
+                "المسبحة",
+                color = Green,
+                fontWeight = FontWeight.Bold,
+                fontSize = 22.sp
+            )
+
+            Spacer(Modifier.height(20.dp))
+
+            // شكل خرز دائري تفاعلي
+
+            Box(
+                Modifier.size(280.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                androidx.compose.foundation.Canvas(
+                    Modifier.fillMaxSize()
+                ) {
+                    drawCircle(
+                        color = Gold,
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 9f
+                        )
+                    )
+                    for (i in 0 until 33) {
+                        val angle = Math.toRadians(
+                            (i * 360.0 / 33.0) - 90
+                        )
+                        val radius = size.minDimension * .43f
+                        val x = center.x + radius *
+                            kotlin.math.cos(angle).toFloat()
+                        val y = center.y + radius *
+                            kotlin.math.sin(angle).toFloat()
+
+                        drawCircle(
+                            color = if (i < count % 33)
+                                Gold else Green,
+                            radius = 9f,
+                            center = androidx.compose.ui.geometry.Offset(x, y)
+                        )
+                    }
+                }
+
+                Box(
+                    Modifier
+                        .size(145.dp)
+                        .clip(CircleShape)
+                        .background(Green)
+                        .clickable {
+                            onCount(count + 1)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            count.toString(),
+                            fontSize = 43.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Text(
+                            "اضغط للتسبيح",
+                            fontSize = 12.sp,
+                            color = Gold
                         )
                     }
                 }
             }
-        ) { padding ->
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(padding)
-            ) {
-                when (selectedTab) {
-                    0 -> HomeScreen { selectedTab = it }
-                    1 -> QuranScreen()
-                    2 -> AdhkarScreen(dhikrCount) {
-                        dhikrCount++
-                    }
-                    3 -> QiblaScreen()
-                    4 -> TasbihScreen(
-                        tasbih,
-                        { tasbih++ },
-                        { tasbih = 0 }
-                    )
-                }
-            }
-        }
-    }
-}
 
-@Composable
-fun PageTitle(title: String, subtitle: String = "") {
-    Column {
-        Text(
-            title,
-            color = Cream,
-            fontSize = 27.sp,
-            fontWeight = FontWeight.Bold
-        )
-        if (subtitle.isNotEmpty()) {
-            Spacer(Modifier.height(5.dp))
-            Text(subtitle, color = Muted, fontSize = 13.sp)
-        }
-    }
-}
+            Spacer(Modifier.height(20.dp))
 
-@Composable
-fun PremiumCard(content: @Composable ColumnScope.() -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Green
-        ),
-        elevation = CardDefaults.cardElevation(0.dp)
-    ) {
-        Column(
-            Modifier.padding(20.dp),
-            content = content
-        )
-    }
-}
-
-@Composable
-fun HomeScreen(onNavigate: (Int) -> Unit) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(22.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
-    ) {
-        item {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        "R U K N",
-                        color = Gold,
-                        fontSize = 25.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text("ركن | رفيق رحلتك الإيمانية", color = Muted, fontSize = 12.sp)
-                }
-                Text("۞", color = Gold, fontSize = 35.sp)
-            }
-        }
-
-        item {
-            Spacer(Modifier.height(5.dp))
             Text(
-                "السلام عليكم ورحمة الله",
-                color = Cream,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold
+                "$count / $target",
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Bold,
+                color = Green
             )
-            Text("اجعل يومك عامراً بذكر الله", color = Muted, fontSize = 14.sp)
-        }
 
-        item {
-            PremiumCard {
-                Text("الصلاة القادمة", color = Gold, fontSize = 14.sp)
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "لم يتم تحديد الموقع بعد",
-                    color = Cream,
-                    fontSize = 21.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "سيتم تفعيل مواقيت الصلاة حسب موقعك في المرحلة القادمة",
-                    color = Muted,
-                    fontSize = 12.sp
-                )
-            }
-        }
-
-        item {
-            Text(
-                "الصلوات اليومية",
-                color = Cream,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        items(listOf("الفجر", "الظهر", "العصر", "المغرب", "العشاء")) { prayer ->
-            Row(
-                Modifier
+            LinearProgressIndicator(
+                progress = {
+                    (count.toFloat() / target).coerceIn(0f, 1f)
+                },
+                modifier = Modifier
                     .fillMaxWidth()
-                    .background(Green, RoundedCornerShape(15.dp))
-                    .padding(17.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(prayer, color = Cream, fontSize = 15.sp)
-                Text("--:--", color = Gold, fontSize = 15.sp)
-            }
-        }
-
-        item {
-            Text(
-                "اكتشف ركن",
-                color = Cream,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
+                    .padding(vertical = 15.dp)
+                    .height(8.dp)
+                    .clip(CircleShape),
+                color = Gold,
+                trackColor = Color.LightGray
             )
-        }
 
-        item {
-            FeatureRow("القرآن الكريم", "تدبر وتلاوة", "۞") {
-                onNavigate(1)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf(33, 99, 100).forEach {
+                    OutlinedButton(
+                        onClick = { onTarget(it) }
+                    ) {
+                        Text("$it")
+                    }
+                }
             }
-            Spacer(Modifier.height(10.dp))
-            FeatureRow("الأذكار", "حصّن يومك بالذكر", "♡") {
-                onNavigate(2)
-            }
-            Spacer(Modifier.height(10.dp))
-            FeatureRow("اتجاه القبلة", "اعرف اتجاه مكة", "⌖") {
-                onNavigate(3)
-            }
-            Spacer(Modifier.height(10.dp))
-            FeatureRow("التسبيح", "اذكر الله أينما كنت", "◉") {
-                onNavigate(4)
+
+            Spacer(Modifier.height(15.dp))
+
+            Button(
+                onClick = { onCount(0) },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Green
+                )
+            ) {
+                Text("إعادة ضبط العداد")
             }
         }
     }
 }
 
 @Composable
-fun FeatureRow(
-    title: String,
-    description: String,
-    icon: String,
-    onClick: () -> Unit
+fun QuranScreen(
+    selected: String,
+    onSelect: (String) -> Unit,
+    openReader: () -> Unit
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(Green, RoundedCornerShape(18.dp))
-            .clickable { onClick() }
-            .padding(17.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(icon, color = Gold, fontSize = 27.sp)
-        Spacer(Modifier.width(15.dp))
-        Column {
-            Text(title, color = Cream, fontWeight = FontWeight.Bold)
-            Text(description, color = Muted, fontSize = 12.sp)
-        }
-        Spacer(Modifier.weight(1f))
-        Text("‹", color = Gold, fontSize = 25.sp)
-    }
-}
-
-@Composable
-fun QuranScreen() {
     val surahs = listOf(
         "الفاتحة", "البقرة", "آل عمران", "النساء",
         "المائدة", "الأنعام", "الأعراف", "الأنفال",
@@ -310,163 +523,107 @@ fun QuranScreen() {
         "الفلق", "الناس"
     )
 
-    var selected by remember { mutableStateOf<String?>(null) }
+    Column {
+        Header("القرآن الكريم", "نور قلبك بآيات الله")
 
-    Column(Modifier.fillMaxSize().padding(22.dp)) {
-        PageTitle("القرآن الكريم", "كلام الله نور القلوب")
-        Spacer(Modifier.height(18.dp))
+        Text(
+            "114 سورة • 30 جزءاً",
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(15.dp),
+            color = Green,
+            fontWeight = FontWeight.Bold
+        )
 
-        if (selected != null) {
-            PremiumCard {
-                Text(selected!!, color = Gold, fontSize = 25.sp)
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "سيتم ربط نص القرآن الكريم والتلاوة في المرحلة القادمة.",
-                    color = Cream,
-                    fontSize = 14.sp
-                )
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "العودة إلى السور",
-                    color = Gold,
-                    modifier = Modifier.clickable { selected = null }
-                )
-            }
-        } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(surahs) { surah ->
-                    FeatureRow(surah, "سورة من القرآن الكريم", "۞") {
-                        selected = surah
+        LazyColumn {
+            items(surahs) { surah ->
+                ListItem(
+                    headlineContent = {
+                        Text(surah, fontWeight = FontWeight.Bold)
+                    },
+                    leadingContent = {
+                        Text("۞", color = Gold, fontSize = 24.sp)
+                    },
+                    supportingContent = {
+                        Text("اضغط لفتح السورة")
+                    },
+                    modifier = Modifier.clickable {
+                        onSelect(surah)
+                        openReader()
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-fun AdhkarScreen(count: Int, onCount: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(22.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        PageTitle("الأذكار", "اذكر الله تطمئن القلوب")
-        Spacer(Modifier.height(28.dp))
-
-        PremiumCard {
-            Text("ذكر الله", color = Gold, fontSize = 18.sp)
-            Spacer(Modifier.height(15.dp))
-            Text(
-                "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ",
-                color = Cream,
-                fontSize = 24.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(15.dp))
-            Text(
-                "عدد النقرات: $count",
-                color = Muted,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
-        }
-
-        Spacer(Modifier.height(25.dp))
-        Button(
-            onClick = onCount,
-            colors = ButtonDefaults.buttonColors(containerColor = Gold),
-            modifier = Modifier.fillMaxWidth().height(55.dp),
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Text("تسجيل الذكر", color = Background, fontSize = 17.sp)
-        }
-
-        Spacer(Modifier.height(12.dp))
-        Text("اضغط بعد كل مرة تذكر فيها الله", color = Muted)
-    }
-}
-
-@Composable
-fun QiblaScreen() {
-    Column(
-        Modifier.fillMaxSize().padding(25.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        PageTitle("اتجاه القبلة", "اتجه بقلبك نحو بيت الله الحرام")
-        Spacer(Modifier.height(40.dp))
-        PremiumCard {
-            Text(
-                "۞",
-                color = Gold,
-                fontSize = 95.sp,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
-            Text(
-                "مكة المكرمة",
-                color = Cream,
-                fontSize = 23.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "البوصلة الحقيقية تحتاج إلى تفعيل مستشعرات الهاتف وتحديد الموقع.",
-                color = Muted,
-                textAlign = TextAlign.Center,
-                fontSize = 13.sp
-            )
-        }
-    }
-}
-
-@Composable
-fun TasbihScreen(
-    count: Int,
-    onIncrement: () -> Unit,
-    onReset: () -> Unit
-) {
-    Column(
-        Modifier.fillMaxSize().padding(25.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        PageTitle("التسبيح", "اجعل لسانك رطباً بذكر الله")
-        Spacer(Modifier.height(30.dp))
-
-        PremiumCard {
-            Text(
-                "سُبْحَانَ اللَّهِ",
-                color = Gold,
-                fontSize = 24.sp,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
-            Spacer(Modifier.height(25.dp))
-            Text(
-                count.toString(),
-                color = Cream,
-                fontSize = 65.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
-            Spacer(Modifier.height(20.dp))
-            Button(
-                onClick = onIncrement,
-                modifier = Modifier.fillMaxWidth().height(65.dp),
-                shape = RoundedCornerShape(18.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Gold
                 )
-            ) {
-                Text("تسبيحة جديدة", color = Background, fontSize = 19.sp)
-            }
-            Spacer(Modifier.height(12.dp))
-            TextButton(
-                onClick = onReset,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            ) {
-                Text("إعادة العداد", color = Muted)
+                HorizontalDivider()
             }
         }
     }
 }
+
+@Composable
+fun QuranReader(surah: String) {
+    Column(Modifier.fillMaxSize()) {
+        Header(surah, "القرآن الكريم")
+
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(20.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+                fontSize = 25.sp,
+                color = Green,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+fun PrayerScreen() {
+    val prayers = listOf(
+        "الفجر" to "05:30",
+        "الشروق" to "07:05",
+        "الظهر" to "12:45",
+        "العصر" to "15:30",
+        "المغرب" to "17:55",
+        "العشاء" to "19:15"
+    )
+
+    Column(Modifier.fillMaxSize()) {
+        Header("مواقيت الصلاة", "الجزائر")
+
+        Text(
+            "المنطقة الزمنية: " +
+                java.util.TimeZone.getDefault().id,
+            modifier = Modifier.padding(20.dp),
+            color = Green,
+            fontWeight = FontWeight.Bold
+        )
+
+        Text(
+            SimpleDateFormat(
+                "HH:mm:ss",
+                Locale.getDefault()
+            ).format(Date()),
+            modifier = Modifier.fillMaxWidth(),
+            fontSize = 35.sp,
+            color = Green,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(Modifier.height(15.dp))
+
+        prayers.forEach { prayer ->
+            ListItem(
+                headlineContent = {
+                    Text(
+                        prayer.first,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                trailingContent = {
+                    Text(
+                        prayer.second,
+                        color = Green,
+                        fontSize = 19.s
